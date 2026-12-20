@@ -146,3 +146,5 @@ textarea{resize:vertical;line-height:1.5}
 @media(min-width:700px){#modal{align-items:center}}
 .heros.many .hd{font-size:1.5em;white-space:normal}
 .hero .hd{max-width:100%}
+h1 .home{color:inherit;text-decoration:none}
+.bar0{display:flex;gap:4px;align-items:center}

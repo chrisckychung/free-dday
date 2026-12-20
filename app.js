@@ -97,11 +97,11 @@
   function header() {
     return `<header class="top"><div class="in">
       <p class="blog">${T.blog}</p>
-      <div class="tl"><h1>${esc(T.app)}</h1>
+      <div class="tl"><h1><a href="./" class="home" data-a="go" data-v="home">${esc(T.app)}</a></h1>
       <nav class="nav">${['home', 'tools', 'settings'].map(k => `<button type="button" class="nb${(R.v === k || (k === 'home' && !['tools', 'settings'].includes(R.v))) ? ' on' : ''}" data-a="go" data-v="${k}">${esc(T.nav[k])}</button>`).join('')}</nav></div>
       ${R.v === 'home' ? `<p class="lead">${esc(T.lead)}</p>` : ''}</div></header>`;
   }
-  const backBtn = () => `<button type="button" class="btn ghost sm" data-a="back">${esc(T.back)}</button>`;
+  const backBtn = () => `<button type="button" class="btn ghost sm" data-a="back">${esc(T.back)}</button><button type="button" class="btn ghost sm" data-a="go" data-v="home">${esc(T.nav.home)}</button>`;
 
   /* ---------- 홈 ---------- */
   function pinCard(key, big) {
@@ -151,7 +151,10 @@
   /* ---------- 빠른 추가 ---------- */
   function quickView() {
     return `<div class="bar0">${backBtn()}</div><section class="card"><h2>${esc(T.quick)}</h2><p class="hint">${esc(T.quickHint)}</p>
-      <div class="qgrid">${T.presets.map(([k, ic, nm]) => `<button type="button" class="qb${k === 'custom' ? ' cust' : ''}" data-a="preset" data-v="${k}"><span>${ic}</span>${esc(nm)}</button>`).join('')}</div></section>`;
+      <div class="qgrid">${T.presets.map(([k, ic, nm]) => `<button type="button" class="qb${k === 'custom' ? ' cust' : ''}" data-a="preset" data-v="${k}"><span>${ic}</span>${esc(nm)}</button>`).join('')}</div></section>
+      <section class="card form"><h2>${esc(T.pasteTitle)}</h2><p class="hint">${esc(T.pasteHint)}</p>
+      <div class="li"><input type="text" id="pasteIn" placeholder="https://…#s=…" autocomplete="off"><button type="button" class="btn sm" data-a="pasteGo">${esc(T.pasteGo)}</button></div>
+      ${navigator.clipboard && navigator.clipboard.readText ? `<button type="button" class="btn line sm" data-a="pasteClip" style="margin-top:8px">📋 ${esc(T.pasteClip)}</button>` : ''}<p class="err" id="perr"></p></section>`;
   }
   function newItem(pk) {
     const p = PR[pk] || PR.custom; const pn = T.presets.find(x => x[0] === pk) || ['custom', '🗓️', ''];
@@ -354,12 +357,14 @@
 
   /* ---------- 받은 공유 ---------- */
   let IMP = null;
+  const isStandalone = () => !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
   function importView() {
     if (!IMP) return `<section class="card"><p class="hint">${esc(T.impBad)}</p></section>`;
     const T0 = today();
     return `<section class="card"><h2>${esc(T.impTitle)}</h2>${IMP.g ? `<p><b>${esc(IMP.g.icon || '🗂️')} ${esc(IMP.g.name)}</b></p>` : ''}<p class="hint">${esc(T.impBody(IMP.items.length))}</p>
       <div class="rows">${IMP.items.map(it => { const inf = info(it, T0); return `<div class="row">${bubble(it)}<span class="rt"><b>${esc(it.title)}</b><small>${esc(dateLabel(it, inf))}</small></span><span class="rd">${esc(inf.main)}</span></div>`; }).join('')}</div>
-      <div class="acts end"><button type="button" class="btn line" data-a="go" data-v="home">${esc(T.cancel)}</button><button type="button" class="btn" data-a="doImport">${esc(T.impAdd)}</button></div></section>`;
+      <div class="acts end"><button type="button" class="btn line" data-a="go" data-v="home">${esc(T.cancel)}</button><button type="button" class="btn" data-a="doImport">${esc(T.impAdd)}</button></div></section>
+      ${!isStandalone() && IMP.url ? `<section class="card"><h2>📱 ${esc(T.impAppTitle)}</h2><p class="hint">${esc(T.impAppHint)}</p><button type="button" class="btn line" data-a="copyImp">${esc(T.impCopy)}</button><p class="ok" id="cpmsg"></p></section>` : ''}`;
   }
 
   /* ---------- 달력 (.ics) ---------- */
@@ -481,7 +486,7 @@
     const b = e.target.closest('[data-a]'); if (!b) return;
     if (b.tagName === 'INPUT') return;
     const a = b.dataset.a;
-    if (a === 'go') { nav({ v: b.dataset.v }); return; }
+    if (a === 'go') { e.preventDefault(); E = null; closeM(); nav({ v: b.dataset.v }); return; }
     if (a === 'back') { E = null; back(); return; }
     if (a === 'quick') { nav({ v: 'quick' }); return; }
     if (a === 'preset') { E = newItem(b.dataset.v); nav({ v: 'edit' }, true); return; }
@@ -521,6 +526,8 @@
     if (a === 'cardSave') { download(await cardBlob(CARD), safeName(CARD.title) + '.png'); return; }
     if (a === 'cardShare') { await shareFile(await cardBlob(CARD), safeName(CARD.title) + '.png'); return; }
     if (a === 'closeM') { closeM(); return; }
+    if (a === 'pasteGo' || a === 'pasteClip') { let txt = ($('#pasteIn') || {}).value || ''; if (a === 'pasteClip') { try { txt = await navigator.clipboard.readText(); const pi = $('#pasteIn'); if (pi) pi.value = txt; } catch (x) { } } const p = parseShare(txt); if (!p) { $('#perr').textContent = T.pasteBad; return; } IMP = p; nav({ v: 'import' }); return; }
+    if (a === 'copyImp') { try { await navigator.clipboard.writeText(IMP.url); $('#cpmsg').textContent = T.impCopied; } catch (x) { prompt('', IMP.url); } return; }
     if (a === 'doImport') { const ids = IMP.items.map(it => { const n = Object.assign({ checks: [], links: [], memo: '', al: { d1: 1, d0: 1, time: '09:00' }, ex: {}, units: {} }, it, { id: uid() }); S.items.push(n); return n.id; }); if (IMP.g) S.groups.push({ id: uid(), name: IMP.g.name || T.groups, icon: IMP.g.icon || '🗂️', color: IMP.g.color || '#3b6fd8', items: ids.slice(0, MAXG), byMonth: false }); save(); const n = ids.length; IMP = null; nav({ v: 'home' }, true); setTimeout(() => alert(T.impDone(n)), 50); return; }
     if (a === 'export') { const data = JSON.stringify({ app: 'free-dday', v: 1, items: S.items, groups: S.groups, pins: S.pins, set: S.set }, null, 1); const d = D.iso(today()); download(new Blob([data], { type: 'application/json' }), `D-day_${d}.json`); return; }
     if (a === 'resetAll') { if (!confirm(T.resetConfirm)) return; S = defState(); save(); nav({ v: 'home' }, true); return; }
@@ -552,13 +559,18 @@
   function normalizeCopy(it) { return normalize(JSON.parse(JSON.stringify(it))); }
 
   /* ---------- 시작 ---------- */
+  function parseShare(text) {
+    const m = /#s=([A-Za-z0-9_-]+)/.exec(String(text || '')); if (!m) return null;
+    try { const p = JSON.parse(b64.dec(m[1])); if (!p || !Array.isArray(p.items)) return null; return { items: p.items.slice(0, 200).map(it => Object.assign({ id: uid() }, it)), g: p.g, url: location.origin + location.pathname + '#s=' + m[1] }; } catch (e) { return null; }
+  }
   function readHash() {
-    const m = /#s=([A-Za-z0-9_-]+)/.exec(location.hash); if (!m) return false;
-    try { const p = JSON.parse(b64.dec(m[1])); if (!p || !Array.isArray(p.items)) throw 0; IMP = { items: p.items.slice(0, 200).map(it => Object.assign({ id: uid() }, it)), g: p.g }; } catch (e) { IMP = null; }
+    if (!/#s=/.test(location.hash)) return false;
+    IMP = parseShare(location.hash);
     try { history.replaceState({ r: { v: 'home' } }, '', location.pathname + location.search); } catch (e) { }
     R = { v: 'import' }; return true;
   }
   if (!readHash()) { try { history.replaceState({ r: R }, '', location.pathname + location.search); } catch (e) { } }
+  window.addEventListener('hashchange', () => { if (readHash()) { closeM(); render(); window.scrollTo(0, 0); } });
   render();
   // 날짜가 바뀌면 다시 계산
   let lastDay = today(); setInterval(() => { const t = today(); if (t !== lastDay) { lastDay = t; if (R.v !== 'edit' && R.v !== 'gedit') rerenderKeep(); } }, 30000);
